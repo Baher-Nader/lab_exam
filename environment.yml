@@ -1,0 +1,63 @@
+name: ML Experiment Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [dev]
+  workflow_dispatch:
+
+jobs:
+  training:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python: "3.11"
+
+      - name: Install Requirements
+        run: |
+          pip install -r requirements.txt
+
+      - name: Unit Testing
+        run: |
+          pytest tests/
+
+      - name: Model Training
+        env:
+          MODEL_TRACKING_URI: ${{ secrets.MODEL_TRACKING_URI }}
+
+        if: success() && contains(github.event.head_commit.message, ['train'])  
+
+        run: |
+          python train.py
+
+      - name: Upload Model
+        uses: actions/upload-artifact@v4
+        with:
+          name: trained_model
+          path: models/
+          if-no-files-found: error
+
+      - name: Upload Logs 
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: error_log
+          path: logs/
+
+      - name: Completion Status
+        if: always()
+        run: echo "Status: 200 OK!"    
+
+        
+
+
+
+
+
+
